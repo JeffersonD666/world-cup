@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteo de Fase de Grupos - MWC 2025</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración de la fuente Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Fondo sutil color tierra */
+            background-color: #fcf8f3; 
+        }
+        /* Estilos para el efecto de ruleta (simulado) */
+        .roulette-spin {
+            animation: spin-shuffle 0.05s infinite alternate;
+        }
+        @keyframes spin-shuffle {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-5px); opacity: 0.9; }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto bg-white shadow-2xl rounded-2xl p-6 sm:p-10 border-t-8 border-amber-600">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-amber-800 mb-2 text-center">
+            MASTER WORLD CUP INDIA 2025
+        </h1>
+        <p class="text-center text-lg font-semibold text-stone-500 mb-6 border-b pb-4">
+            Software de Sorteo de Fase de Grupos (MODO LOCAL)
+        </p>
+
+        <!-- Mensaje de estado local (color ámbar suave) -->
+        <div id="message-area" class="mb-4 p-3 rounded-lg text-sm bg-amber-50 border-l-4 border-amber-500 text-amber-800" role="alert">
+            Ejecutándose en modo local. El progreso NO se guardará al cerrar el navegador.
+        </div>
+
+        <!-- Fase 1: Configuración de Equipos -->
+        <div id="setup-phase">
+            <h2 class="text-2xl font-bold text-stone-700 mb-4 border-b pb-2 border-stone-200">1. Configuración de Bombos (4 x 16 equipos)</h2>
+            <div id="pots-input" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Los campos de entrada se generarán aquí -->
+            </div>
+            <!-- Botón primario en color azafrán/dorado -->
+            <button id="save-teams-btn" class="w-full mt-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition duration-200 shadow-xl disabled:opacity-50">
+                Guardar Equipos e Iniciar Sorteo
+            </button>
+        </div>
+
+        <!-- Fase 2: Sorteo -->
+        <div id="drawing-phase" class="hidden">
+            <h2 class="text-2xl font-bold text-stone-700 mb-4 border-b pb-2 border-stone-200">2. Realizar Sorteo</h2>
+
+            <!-- Indicador de Sorteo (fondo cálido) -->
+            <div class="mb-6 p-4 bg-orange-50 border-l-4 border-orange-500 rounded-lg flex items-center justify-between">
+                <div>
+                    <span class="text-lg font-medium text-orange-800">Sorteando para:</span>
+                    <span id="current-group" class="text-2xl font-extrabold text-red-700 ml-3">GRUPO A</span>
+                </div>
+                <div id="pot-draw-status" class="text-sm text-orange-700 font-mono"></div>
+            </div>
+
+            <!-- Botones de Bombo (Tonos tierra/cálidos) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+                <button data-pot="pot1" class="pot-btn py-3 bg-amber-700 hover:bg-amber-800 text-white font-bold rounded-xl shadow-md transition duration-200">Bombo 1</button>
+                <button data-pot="pot2" class="pot-btn py-3 bg-red-700 hover:bg-red-800 text-white font-bold rounded-xl shadow-md transition duration-200">Bombo 2</button>
+                <button data-pot="pot3" class="pot-btn py-3 bg-stone-700 hover:bg-stone-800 text-white font-bold rounded-xl shadow-md transition duration-200">Bombo 3</button>
+                <button data-pot="pot4" class="pot-btn py-3 bg-orange-700 hover:bg-orange-800 text-white font-bold rounded-xl shadow-md transition duration-200">Bombo 4</button>
+            </div>
+
+            <!-- Ruleta/Display de Sorteo -->
+            <div id="roulette-container" class="border-4 border-amber-300 rounded-3xl p-6 bg-stone-50 text-center shadow-inner">
+                <p class="text-lg text-stone-600 mb-4">Selecciona un Bombo y Gira para sortear.</p>
+                <div id="roulette-display" class="text-6xl font-black text-amber-700 h-24 flex items-center justify-center bg-white rounded-xl shadow-md">
+                    ?
+                </div>
+                
+                <!-- Botones de Control de Sorteo -->
+                <div id="draw-controls" class="mt-6 flex justify-center space-x-4">
+                    <!-- Botón de Giro (Rojo/Azafrán, para Acción) -->
+                    <button id="spin-pot-btn" class="py-3 px-8 bg-red-600 hover:bg-red-700 text-white font-bold text-lg rounded-full shadow-xl transition duration-300 transform hover:scale-105 disabled:bg-stone-400">
+                        Girar Bombo
+                    </button>
+                    <!-- Botón de Asignación (Verde/Éxito, para Confirmación) -->
+                    <button id="assign-team-btn" class="hidden py-3 px-8 bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg rounded-full shadow-xl transition duration-300 transform hover:scale-105 disabled:bg-stone-400">
+                        Asignar <span id="team-to-assign"></span> al Grupo
+                    </button>
+                </div>
+                <!-- Resultado de la asignación anterior -->
+                <p id="draw-result" class="mt-4 text-xl font-semibold text-teal-700 h-8"></p>
+            </div>
+            
+            <!-- Contenedor para mostrar los equipos del grupo actual -->
+            <div id="current-group-details" class="mt-8 p-6 bg-white border border-amber-300 rounded-xl shadow-xl">
+                <h3 class="text-xl font-extrabold text-amber-700 mb-4 border-b pb-1 border-amber-200">Equipos en <span id="group-details-title">GRUPO A</span></h3>
+                <ul id="group-details-list" class="space-y-2 text-base text-stone-800">
+                    <li class="text-stone-500 italic text-sm">Selecciona un bombo para ver los equipos.</li>
+                </ul>
+            </div>
+
+            <!-- Botón de Ver Grupos Finales (color secundario) -->
+            <button id="view-groups-btn" class="w-full mt-8 py-3 bg-stone-600 hover:bg-stone-700 text-white font-semibold rounded-xl transition duration-200 shadow-lg hidden">
+                VER GRUPOS FINALES
+            </button>
+        </div>
+
+        <!-- Fase 3: Resultados de Grupos -->
+        <div id="results-phase" class="hidden">
+            <h2 class="text-2xl font-bold text-stone-700 mb-6 border-b pb-2 border-stone-200">3. Resultados de la Fase de Grupos</h2>
+            <button id="back-to-draw-btn" class="mb-4 py-2 px-4 bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold rounded-lg transition duration-200">
+                ← Volver al Sorteo
+            </button>
+            <!-- APLICANDO MEJORAS RESPONSIVAS AQUÍ: 1 columna en móviles, 2 en tablets/medianos, 4 en desktop -->
+            <div id="groups-display" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Los grupos se mostrarán aquí -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script de la Aplicación (El código JS se mantiene igual, solo se actualizan las clases en las funciones UI) -->
+    <script>
+
+        // Estado de la aplicación
+        let appState = {
+            pots: { pot1: [], pot2: [], pot3: [], pot4: [] },
+            groups: {}, // A: [t1, t2, t3, t4], B: [...]
+            potDrawIndex: { pot1: 0, pot2: 0, pot3: 0, pot4: 0 }, // 0 to 15
+            currentPot: null,
+            lastDrawnTeam: null, 
+            lastDrawnIndex: -1,  
+            stage: 'setup', // 'setup', 'drawing', 'complete', 'results'
+        };
+
+        const NUM_GROUPS = 16; // A-P
+        const TEAMS_PER_POT = 16;
+        const ALL_GROUPS = Array.from({ length: NUM_GROUPS }, (_, i) => String.fromCharCode(65 + i));
+
+        // --- Funciones de Utilidad ---
+
+        function showMessage(message, type = 'info') {
+            const area = document.getElementById('message-area');
+            area.textContent = message;
+            area.className = `mb-4 p-3 rounded-lg text-sm border-l-4`;
+            area.classList.remove('hidden');
+
+            // Actualizando colores para el tema indio/cálido
+            area.classList.remove('bg-red-50', 'bg-green-50', 'bg-blue-50', 'border-red-500', 'border-green-500', 'border-blue-500', 'text-red-800', 'text-green-800', 'text-blue-800');
+
+            if (type === 'error') {
+                area.classList.add('bg-red-50', 'border-red-500', 'text-red-800'); // Rojo de error
+            } else if (type === 'success') {
+                area.classList.add('bg-teal-50', 'border-teal-500', 'text-teal-800'); // Verde/Teal de éxito
+            } else {
+                area.classList.add('bg-amber-50', 'border-amber-500', 'text-amber-800'); // Ámbar/Informativo
+            }
+        }
+
+        function hideMessage() {
+            document.getElementById('message-area').classList.add('hidden');
+        }
+
+        // --- Funciones de Inicialización ---
+
+        function initializeGroups() {
+            ALL_GROUPS.forEach(group => {
+                if (!appState.groups[group]) {
+                    appState.groups[group] = [];
+                }
+            });
+        }
+
+        function initializePotsInput() {
+            const container = document.getElementById('pots-input');
+            container.innerHTML = '';
+            for (let i = 1; i <= 4; i++) {
+                const potId = `pot${i}`;
+                const potDiv = document.createElement('div');
+                potDiv.className = 'p-4 bg-stone-50 rounded-xl shadow-inner'; // Fondo piedra
+                potDiv.innerHTML = `
+                    <h3 class="text-lg font-semibold text-stone-700 mb-2">Bombo ${i}</h3>
+                    <textarea id="${potId}-input"
+                        rows="8"
+                        class="w-full p-2 border border-stone-300 rounded-lg focus:ring-amber-500 focus:border-amber-500 text-sm"
+                        placeholder="Ingresa 16 nombres de equipos, separados por línea o coma. Ejemplo:\nEquipo A\nEquipo B\n..."
+                    >${appState.pots[potId] ? appState.pots[potId].join('\n') : ''}</textarea>
+                    <p id="${potId}-count" class="text-xs text-stone-500 mt-1">${appState.pots[potId].length} / 16</p>
+                `;
+                container.appendChild(potDiv);
+
+                // Agregar listener para la cuenta de equipos
+                document.getElementById(`${potId}-input`).addEventListener('input', (e) => {
+                    const teams = parseTeams(e.target.value);
+                    document.getElementById(`${potId}-count`).textContent = `${teams.length} / 16`;
+                    if (teams.length !== TEAMS_PER_POT) {
+                        document.getElementById(`${potId}-count`).classList.add('text-red-500');
+                        document.getElementById(`${potId}-count`).classList.remove('text-stone-500');
+                    } else {
+                        document.getElementById(`${potId}-count`).classList.remove('text-red-500');
+                        document.getElementById(`${potId}-count`).classList.add('text-stone-500');
+                    }
+                    validateSetup();
+                });
+            }
+            validateSetup();
+        }
+
+        function parseTeams(text) {
+            return text.split(/[\n,]/)
+                       .map(t => t.trim())
+                       .filter(t => t.length > 0)
+                       .slice(0, TEAMS_PER_POT);
+        }
+
+        function validateSetup() {
+            let allReady = true;
+            for (let i = 1; i <= 4; i++) {
+                const potId = `pot${i}`;
+                const input = document.getElementById(`${potId}-input`);
+                const teams = parseTeams(input.value);
+                if (teams.length !== TEAMS_PER_POT) {
+                    allReady = false;
+                }
+            }
+            document.getElementById('save-teams-btn').disabled = !allReady;
+        }
+
+        // --- Funciones de la Fase de Sorteo (Lógica inalterada) ---
+
+        let rouletteInterval = null;
+
+        function startRoulette(potTeams) {
+            const display = document.getElementById('roulette-display');
+            let index = 0;
+            if (rouletteInterval) clearInterval(rouletteInterval);
+
+            // Simulación de ruleta visual
+            display.classList.add('roulette-spin');
+            rouletteInterval = setInterval(() => {
+                // Mostrar un equipo aleatorio mientras gira
+                index = Math.floor(Math.random() * potTeams.length);
+                display.textContent = potTeams[index];
+            }, 50);
+        }
+
+        function stopRoulette(team) {
+            if (rouletteInterval) clearInterval(rouletteInterval);
+            document.getElementById('roulette-display').classList.remove('roulette-spin');
+            document.getElementById('roulette-display').textContent = team;
+        }
+
+        function selectPot(potId) {
+            appState.currentPot = potId;
+            const teamsToDraw = appState.pots[potId].length;
+            
+            // Ocultar botón de asignación y resetear resultado
+            document.getElementById('assign-team-btn').classList.add('hidden');
+            document.getElementById('spin-pot-btn').classList.remove('hidden');
+            document.getElementById('draw-result').textContent = '';
+
+            document.querySelectorAll('.pot-btn').forEach(btn => {
+                // Quitamos el resaltado de todos
+                btn.classList.remove('ring-4', 'ring-offset-2', 'ring-amber-400', 'shadow-2xl', 'ring-red-400', 'ring-green-400');
+                if (btn.dataset.pot === potId) {
+                    // Solo resaltamos el que se acaba de seleccionar
+                    btn.classList.add('ring-4', 'ring-offset-2', 'ring-amber-400', 'shadow-2xl');
+                }
+            });
+
+            document.getElementById('spin-pot-btn').disabled = teamsToDraw === 0;
+
+            // Mostrar el equipo pre-sorteado si existe, sino el signo de pregunta
+            document.getElementById('roulette-display').textContent = appState.lastDrawnTeam || "?";
+
+            updateDrawingView();
+        }
+
+        async function spinPot() {
+            const potId = appState.currentPot;
+            const teams = appState.pots[potId];
+
+            if (teams.length === 0) {
+                showMessage(`El Bombo ${potId.slice(3)} ya está vacío.`, 'error');
+                return;
+            }
+
+            // Deshabilitar botón y bombos durante el giro
+            document.getElementById('spin-pot-btn').disabled = true;
+            document.querySelectorAll('.pot-btn').forEach(btn => btn.disabled = true);
+            document.getElementById('draw-result').textContent = 'Girando...';
+
+
+            // 1. Simular animación de giro
+            startRoulette(teams);
+
+            // 2. Esperar 2 segundos y seleccionar el equipo
+            await new Promise(resolve => setTimeout(resolve, 2000));
+
+            const randomIndex = Math.floor(Math.random() * teams.length);
+            const drawnTeam = teams[randomIndex];
+
+            // 3. Almacenar temporalmente el equipo y el índice
+            appState.lastDrawnTeam = drawnTeam;
+            appState.lastDrawnIndex = randomIndex;
+
+            // 4. Finalizar animación y mostrar resultado estático
+            stopRoulette(drawnTeam);
+            
+            // 5. Habilitar el botón de asignación
+            document.getElementById('team-to-assign').textContent = drawnTeam;
+            document.getElementById('assign-team-btn').classList.remove('hidden');
+            document.getElementById('spin-pot-btn').classList.add('hidden'); // Ocultar girar
+            document.getElementById('draw-result').textContent = `¡Equipo sorteado! Presiona ASIGNAR para el Grupo ${ALL_GROUPS[appState.potDrawIndex[potId] % NUM_GROUPS]}.`;
+        }
+
+        function assignTeam() {
+            const potId = appState.currentPot;
+            const teams = appState.pots[potId];
+            const drawnTeam = appState.lastDrawnTeam;
+            const randomIndex = appState.lastDrawnIndex;
+            let drawCount = appState.potDrawIndex[potId];
+
+            if (!drawnTeam || randomIndex === -1) {
+                showMessage("Primero debes girar el bombo para sortear un equipo.", 'error');
+                return;
+            }
+            
+            // 1. Asignar al grupo (0-15 => A-P)
+            const potIndex = parseInt(potId.slice(3)) - 1; // 0, 1, 2, 3
+            const groupIndex = drawCount % NUM_GROUPS;
+            const groupLetter = ALL_GROUPS[groupIndex];
+
+            // 2. Actualizar el estado
+            teams.splice(randomIndex, 1); // Quitar el equipo del bombo usando el índice guardado
+            appState.groups[groupLetter].push({ name: drawnTeam, pot: potIndex + 1 }); // Asignar al grupo con el número de bombo
+            appState.potDrawIndex[potId] = drawCount + 1; // Incrementar el contador de sorteos de ese bombo
+
+            // 3. Limpiar estado temporal
+            appState.lastDrawnTeam = null;
+            appState.lastDrawnIndex = -1;
+
+            // 4. Mensaje de éxito
+            document.getElementById('draw-result').textContent = `${drawnTeam} ASIGNADO al Grupo ${groupLetter}.`;
+
+            // 5. Ocultar botón de asignación, mostrar girar y re-habilitar bombos
+            document.getElementById('assign-team-btn').classList.add('hidden');
+            document.getElementById('spin-pot-btn').classList.remove('hidden');
+            
+            // 6. Actualizar UI para el siguiente sorteo
+            checkDrawCompletion();
+            
+            if (appState.stage === 'drawing') {
+                updateUI(); 
+            }
+        }
+
+
+        function checkDrawCompletion() {
+            const totalDraws = Object.values(appState.potDrawIndex).reduce((sum, count) => sum + count, 0);
+            const maxDraws = 4 * TEAMS_PER_POT; // 64
+            
+            if (totalDraws === maxDraws) {
+                appState.stage = 'complete';
+                document.getElementById('view-groups-btn').classList.remove('hidden');
+                document.getElementById('spin-pot-btn').disabled = true;
+                document.getElementById('assign-team-btn').classList.add('hidden');
+                document.querySelectorAll('.pot-btn').forEach(btn => btn.disabled = true);
+                showMessage("🎉 ¡El sorteo ha finalizado! Todos los grupos están completos.", 'success');
+            }
+        }
+
+        // --- Funciones de la Interfaz (UI) ---
+        
+        // Función auxiliar para renderizar los detalles del grupo actual
+        function renderCurrentGroupDetails(groupLetter) {
+            const teams = appState.groups[groupLetter] || [];
+            const titleElement = document.getElementById('group-details-title');
+            const listElement = document.getElementById('group-details-list');
+
+            titleElement.textContent = `GRUPO ${groupLetter}`;
+            listElement.innerHTML = '';
+
+            if (teams.length === 0) {
+                listElement.innerHTML = `<li class="text-stone-500 italic text-sm">No hay equipos asignados aún.</li>`;
+            } else {
+                // Generamos la lista de equipos en el grupo, usando el tema ámbar/piedra
+                listElement.innerHTML = teams.map((item) =>
+                    `<li class="flex justify-between items-center py-1 border-b border-stone-100 last:border-b-0">
+                        <span class="font-medium">${item.name}</span>
+                        <span class="text-xs font-mono bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Bombo ${item.pot}</span>
+                    </li>`
+                ).join('');
+            }
+        }
+
+        function updateUI() {
+            // Ocultar todo
+            document.getElementById('setup-phase').classList.add('hidden');
+            document.getElementById('drawing-phase').classList.add('hidden');
+            document.getElementById('results-phase').classList.add('hidden');
+            document.getElementById('view-groups-btn').classList.add('hidden');
+
+            switch (appState.stage) {
+                case 'setup':
+                    document.getElementById('setup-phase').classList.remove('hidden');
+                    initializePotsInput();
+                    break;
+                case 'drawing':
+                    document.getElementById('drawing-phase').classList.remove('hidden');
+                    updateDrawingView();
+                    break;
+                case 'complete':
+                    document.getElementById('drawing-phase').classList.remove('hidden');
+                    document.getElementById('view-groups-btn').classList.remove('hidden');
+                    updateDrawingView();
+                    break;
+                case 'results':
+                    showResults();
+                    break;
+            }
+        }
+
+        function updateDrawingView() {
+            let nextGroupIndex = appState.potDrawIndex.pot1; 
+            let nextPot = 0; 
+            let nextPotId = '';
+
+            if (appState.potDrawIndex.pot1 < TEAMS_PER_POT) {
+                nextPot = 1;
+            } else if (appState.potDrawIndex.pot2 < TEAMS_PER_POT) {
+                nextPot = 2;
+                nextGroupIndex = appState.potDrawIndex.pot2;
+            } else if (appState.potDrawIndex.pot3 < TEAMS_PER_POT) {
+                nextPot = 3;
+                nextGroupIndex = appState.potDrawIndex.pot3;
+            } else if (appState.potDrawIndex.pot4 < TEAMS_PER_POT) {
+                nextPot = 4;
+                nextGroupIndex = appState.potDrawIndex.pot4;
+            } else {
+                checkDrawCompletion(); 
+                if (appState.stage === 'complete') {
+                    document.getElementById('current-group').textContent = "FINALIZADO";
+                    document.getElementById('pot-draw-status').textContent = "Sorteo Completado";
+                    renderCurrentGroupDetails(ALL_GROUPS[0]); 
+                    return; 
+                }
+            }
+
+            nextPotId = `pot${nextPot}`;
+            const groupLetter = ALL_GROUPS[nextGroupIndex];
+
+            // Mostrar el grupo actual y el estado del sorteo
+            document.getElementById('current-group').textContent = `GRUPO ${groupLetter}`;
+            document.getElementById('pot-draw-status').textContent = `Próximo Bombo a Sortear: ${nextPot}`;
+            
+            // Mostrar la información del grupo actual
+            renderCurrentGroupDetails(groupLetter);
+
+            // Control de botones
+            const spinBtn = document.getElementById('spin-pot-btn');
+            const assignBtn = document.getElementById('assign-team-btn');
+            
+            if (appState.lastDrawnTeam) {
+                // Hay un equipo sorteado, esperando asignación
+                spinBtn.classList.add('hidden');
+                assignBtn.classList.remove('hidden');
+                assignBtn.disabled = false;
+                document.getElementById('team-to-assign').textContent = appState.lastDrawnTeam;
+                document.getElementById('roulette-display').textContent = appState.lastDrawnTeam;
+                
+            } else {
+                // No hay sorteo en curso, esperando giro
+                spinBtn.classList.remove('hidden');
+                assignBtn.classList.add('hidden');
+                document.getElementById('roulette-display').textContent = "?";
+            }
+
+            // Habilitar/Deshabilitar botones de bombos y resaltar el que toca
+            document.querySelectorAll('.pot-btn').forEach(btn => {
+                const pId = btn.dataset.pot;
+                const potNum = parseInt(pId.slice(3));
+
+                // Quitar todos los anillos de resaltado
+                btn.classList.remove('ring-4', 'ring-offset-2', 'ring-amber-400', 'shadow-2xl', 'ring-red-400', 'ring-green-400');
+
+                const isCorrectPot = potNum === nextPot;
+                const isPotEmpty = appState.pots[pId].length === 0;
+                
+                btn.disabled = (!isCorrectPot && appState.stage !== 'complete') || isPotEmpty || appState.lastDrawnTeam !== null;
+
+                if (isCorrectPot && appState.stage === 'drawing' && !appState.lastDrawnTeam) {
+                    // Resaltar el que toca girar con un anillo rojo (acción pendiente)
+                    btn.classList.add('ring-4', 'ring-offset-2', 'ring-red-400'); 
+                    if(pId === appState.currentPot) spinBtn.disabled = btn.disabled;
+                }
+            });
+            
+            // Si ya sorteamos, resaltamos el bombo que se sorteó con un anillo ámbar/verde
+            if (appState.stage === 'drawing' && appState.lastDrawnTeam) {
+                const currentButton = document.querySelector(`.pot-btn[data-pot="${appState.currentPot}"]`);
+                 if(currentButton) {
+                     currentButton.classList.remove('ring-red-400');
+                     currentButton.classList.add('ring-4', 'ring-offset-2', 'ring-amber-400', 'shadow-2xl');
+                 }
+            }
+
+            // Asegurarse de que el botón de girar está habilitado si toca y no hay sorteo pendiente
+            if (appState.currentPot === nextPotId && !appState.lastDrawnTeam) {
+                spinBtn.disabled = document.querySelector(`.pot-btn[data-pot="${nextPotId}"]`).disabled;
+            }
+        }
+
+        function showResults() {
+            appState.stage = 'results';
+            document.getElementById('setup-phase').classList.add('hidden');
+            document.getElementById('drawing-phase').classList.add('hidden');
+            document.getElementById('results-phase').classList.remove('hidden');
+
+            const display = document.getElementById('groups-display');
+            display.innerHTML = '';
+
+            ALL_GROUPS.forEach(groupLetter => {
+                const teams = appState.groups[groupLetter];
+                const groupCard = document.createElement('div');
+                groupCard.className = 'bg-stone-50 border border-amber-300 rounded-xl p-4 shadow-lg';
+                groupCard.innerHTML = `
+                    <h3 class="text-xl font-extrabold text-amber-800 mb-3 border-b-2 border-amber-300 pb-1">GRUPO ${groupLetter}</h3>
+                    <ul class="space-y-1 text-sm text-stone-700">
+                        ${teams.map((item) =>
+                            `<li class="font-medium text-stone-900 flex justify-between items-center">
+                                <span class="truncate">${item.name}</span>
+                                <span class="text-xs font-mono bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full ml-2">B${item.pot}</span>
+                            </li>`
+                        ).join('')}
+                    </ul>
+                `;
+                display.appendChild(groupCard);
+            });
+            showMessage("¡Aquí están los resultados finales del sorteo!", 'info');
+        }
+
+        // --- Event Listeners (Lógica inalterada) ---
+
+        document.getElementById('save-teams-btn').addEventListener('click', () => {
+            let allValid = true;
+            for (let i = 1; i <= 4; i++) {
+                const potId = `pot${i}`;
+                const input = document.getElementById(`${potId}-input`);
+                const teams = parseTeams(input.value);
+
+                if (teams.length !== TEAMS_PER_POT) {
+                    allValid = false;
+                    showMessage(`El Bombo ${i} debe tener exactamente ${TEAMS_PER_POT} equipos.`, 'error');
+                    break;
+                }
+                appState.pots[potId] = teams; 
+            }
+
+            if (allValid) {
+                appState.stage = 'drawing';
+                initializeGroups(); // Asegurar que los grupos estén inicializados
+                appState.potDrawIndex = { pot1: 0, pot2: 0, pot3: 0, pot4: 0 }; // Reiniciar conteos
+                appState.lastDrawnTeam = null; // Reiniciar equipo sorteado
+                appState.lastDrawnIndex = -1; // Reiniciar índice
+                updateUI();
+                showMessage("Equipos guardados. ¡Comienza el sorteo!", 'success');
+            }
+        });
+
+        document.querySelectorAll('.pot-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const potId = e.target.dataset.pot;
+                if (!e.target.disabled) {
+                    selectPot(potId);
+                } else {
+                    showMessage(`El Bombo ${potId.slice(3)} no es el que corresponde sortear ahora.`, 'info');
+                }
+            });
+        });
+
+        // Event Listeners para el flujo de 2 pasos
+        document.getElementById('spin-pot-btn').addEventListener('click', spinPot);
+        document.getElementById('assign-team-btn').addEventListener('click', assignTeam);
+        
+        document.getElementById('view-groups-btn').addEventListener('click', showResults);
+        document.getElementById('back-to-draw-btn').addEventListener('click', () => {
+            appState.stage = 'drawing';
+            updateUI();
+        });
+
+
+        // --- Inicialización Local ---
+        window.onload = () => {
+            updateUI();
+            showMessage("Ejecutándose en modo local. El progreso NO se guardará al cerrar el navegador.", 'info');
+        };
+
+    </script>
+</body>
+</html>
